@@ -91,8 +91,37 @@ go-smb2. Nothing changes on the wire contract: encryption is still required and
 - library: `client.Options{Engine: client.EngineGoSMB2}`; the notice goes to
   `Options.Notify`, or to stderr when it is nil.
 
-The in-house engine takes NTLMv2 only: a custom `client.Authenticator` needs the
-go-smb2 engine until Kerberos is added to it.
+v0.21.0 takes NTLMv2 only; Kerberos arrives in v0.21.1 (next section), so that
+the go-smb2 engine can still be removed in v0.22.0.
+
+## v0.21.1: Kerberos on the in-house client engine {#v0211}
+
+The in-house engine now logs in with Kerberos: SPNEGO (RFC 4178) over as many
+legs as the initiator needs, the GSS-API mechanism of RFC 4121, the session key
+taken from the Kerberos initiator and the `mechListMIC` exchanged when the
+server sends one. NTLMv2 is unchanged. The core module does not depend on
+Kerberos: the authenticator lives in the sub-package
+`github.com/go-filesystems/smb/client/krb`.
+
+```go
+a, err := krb.FromCCache("", "")                          // KRB5CCNAME, KRB5_CONFIG
+// or: krb.FromKeytab("alice.keytab", "alice", "EXAMPLE.ORG", "/etc/krb5.conf")
+// or: krb.New(gokrb5Client)                              // a client you built
+ses, err := client.Dial(ctx, client.Target{Host: "fs.example.org", Share: "data"},
+    client.Options{Auth: a})
+```
+
+The service principal is `cifs/<Host>` (set `Authenticator.SPN` to override), so
+`Host` must be the name the KDC knows the server by, not an address. A signed
+or encrypted session uses the key the AP exchange agreed on (the acceptor
+subkey when the server sends one); AES-256 tickets give the 32-byte key AES-256
+ciphers need.
+
+Tested against the in-repo server, against a go-authn/kdc, and against Samba
+4.22 (Debian 13) with an MIT KDC in containers: ticket cache, keytab, signed and
+`server smb encrypt = required` sessions, and the refusal of a ticket made under
+a key the server does not hold. Run them with `SMB_INTEROP=1 go test ./...` in
+the `interop` directory (Docker needed).
 
 ### The measurement behind the change {#engine-measured}
 
