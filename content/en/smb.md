@@ -7,18 +7,45 @@ weight: 25
 
 [`go-filesystems/smb`](https://github.com/go-filesystems/smb) is a pure-Go SMB2
 server that exports any `Filesystem`, so a disk image can be mounted by the file
-manager of Windows, macOS or Linux. Release: **v0.21.0** (the sections on the
+manager of Windows, macOS or Linux. Release: **v0.22.0** (the sections on the
 server are written from the
 [README](https://github.com/go-filesystems/smb/blob/v0.15.0/README.md) at
 v0.15.0 and the release notes of v0.14.0 and v0.15.0; the client sections from
-v0.21.0). Where this page differs from the repository, the repository wins.
+v0.22.0). Where this page differs from the repository, the repository wins.
 
-| Item | Status at v0.21.0 |
+| Item | Status at v0.22.0 |
 |---|---|
 | Server | SMB 3.1.1, encryption and signing, replay window, connection limits |
-| Client engine | **in-house, the default** (library and `smbc`) |
-| go-smb2 engine | **deprecated**: opt-out for v0.21.x, removed in v0.22.0 |
-| Encryption | required by default on both engines; `--allow-unencrypted` warns |
+| Client engine | **in-house, the only one** (library and `smbc`) |
+| go-smb2 engine | **removed** in v0.22.0 (see [migration](#v0220)) |
+| Encryption | required by default; `--allow-unencrypted` warns |
+
+## v0.22.0: the go-smb2 engine is removed {#v0220}
+
+The client has one engine, the in-house one. Nothing changes on the wire
+contract: SMB 3.1.1, NTLMv2 or Kerberos, encryption required by default.
+
+**Migration**
+
+- command line: drop `--engine`, or use `--engine=own`. `smbc --engine=go-smb2`
+  now fails with exactly:
+  `the go-smb2 engine was removed in v0.22.0; the in-house engine is the only one (drop --engine, or use --engine=own)`.
+- library: delete `Engine: client.EngineGoSMB2` from `client.Options`; the
+  constant no longer exists, so code that names it stops compiling. `EngineOwn`
+  stays and is the default.
+- `Options.Notify` (it carried the deprecation notice) is deprecated.
+- `client.Initiator` remains as an alias.
+- an `NTLM.Initiator` that is set is an error: the in-house engine builds the
+  NTLM exchange itself.
+
+The measurement tables further down compare the engine of v0.20.2 with go-smb2
+v0.1.1; they are **historical**, kept because the engine that was measured is no
+longer in the module.
+
+Lost with the engine: end-to-end tests of the dialects 2.1, 3.0 and 3.0.2
+through a client (the in-house client speaks 3.1.1 only; the server side stays
+covered), and of server-side copychunk and share enumeration through a client.
+They are tracked in the [smb repository](https://github.com/go-filesystems/smb/issues).
 
 ## What v0.13.0 to v0.15.0 changed {#v015}
 
@@ -84,8 +111,8 @@ NTLMv2, signing and encryption required, pipelined reads and writes) instead of
 go-smb2. Nothing changes on the wire contract: encryption is still required and
 `--allow-unencrypted` still prints its warning.
 
-**The opt-out**, kept for one release and removed in the next minor release
-(v0.22.0), prints a deprecation notice:
+**The opt-out** (historical: removed in v0.22.0, see [above](#v0220)), kept for
+v0.21.x, printed a deprecation notice:
 
 - command line: `smbc --engine=go-smb2 ...` (the default is `--engine=own`);
 - library: `client.Options{Engine: client.EngineGoSMB2}`; the notice goes to
@@ -123,9 +150,9 @@ Tested against the in-repo server, against a go-authn/kdc, and against Samba
 a key the server does not hold. Run them with `SMB_INTEROP=1 go test ./...` in
 the `interop` directory (Docker needed).
 
-### The measurement behind the change {#engine-measured}
+### The measurement behind the change (historical) {#engine-measured}
 
-In-house engine (v0.20.2) against go-smb2 v0.1.1, SMB 3.1.1, AES-128-GCM,
+Historical: go-smb2 is no longer in the module as of v0.22.0. In-house engine (v0.20.2) against go-smb2 v0.1.1, SMB 3.1.1, AES-128-GCM,
 AES-128-GMAC signing, encryption required. Median of 7 rounds (min-max):
 
 | Case | go-smb2 | go-smb2 (A/A) | in-house | in-house vs go-smb2 |
