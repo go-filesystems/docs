@@ -31,6 +31,17 @@ Implements [`filesystem.Filesystem`]({{< relref "../interface.md" >}}). No cgo, 
 
 - No POSIX symlinks, permissions or ACLs (not in exFAT)
 
+## Sync {#sync}
+
+Since v0.9.0, `Sync` on a file opened through `OpenReader` reports what it can
+promise. A backing with a `Sync` of its own (an `*os.File`) is flushed and its
+error returned. A writable backing with none (an in-memory image, a bare
+`io.WriterAt`) returns `ErrSyncUnsupported`, which wraps `errors.ErrUnsupported`
+as fsync(2) answers EINVAL, instead of the `nil` that claimed a durability that
+did not happen. A caller that only needs the bytes written can treat
+`errors.Is(err, ErrSyncUnsupported)` as success. A volume opened over a bare
+reader refuses every write, so its `Sync` stays `nil`.
+
 ## Untrusted input {#untrusted-input}
 
 Every allocation a value in the image can size is bounded before it happens: a

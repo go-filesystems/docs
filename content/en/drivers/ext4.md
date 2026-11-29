@@ -55,6 +55,17 @@ block"` ([ext4#46](https://github.com/go-filesystems/ext4/issues/46)). An image 
 by an earlier version on a `metadata_csum` filesystem, whose extent blocks are unstamped,
 is refused: read it with `Options.IgnoreChecksums` and rewrite the affected files.
 
+## Sync {#sync}
+
+Since v0.8.0, `Sync` on a volume opened through `OpenReader` reports what it can
+promise. A reader with a `Sync` of its own (an `*os.File`) is flushed and its
+error returned. A writable reader with none (an in-memory image, a bare
+`io.WriterAt`) returns `ErrSyncUnsupported`, which wraps `errors.ErrUnsupported`
+as fsync(2) answers EINVAL, instead of the `nil` that claimed a durability that
+did not happen. A caller that only needs the bytes written can treat
+`errors.Is(err, ErrSyncUnsupported)` as success. A reader that cannot be written
+has nothing to flush, so its `Sync` stays `nil`.
+
 ## Untrusted input {#untrusted-input}
 
 Every allocation and walk sized from a value on the image is checked against
