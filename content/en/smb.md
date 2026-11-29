@@ -7,11 +7,18 @@ weight: 25
 
 [`go-filesystems/smb`](https://github.com/go-filesystems/smb) is a pure-Go SMB2
 server that exports any `Filesystem`, so a disk image can be mounted by the file
-manager of Windows, macOS or Linux. Release: **v0.17.2** (the README below is
-at v0.15.0). This page is written
-from the [README](https://github.com/go-filesystems/smb/blob/v0.15.0/README.md)
-at that tag and the release notes of v0.14.0 and v0.15.0; where it differs from
-the repository, the repository wins.
+manager of Windows, macOS or Linux. Release: **v0.21.0** (the sections on the
+server are written from the
+[README](https://github.com/go-filesystems/smb/blob/v0.15.0/README.md) at
+v0.15.0 and the release notes of v0.14.0 and v0.15.0; the client sections from
+v0.21.0). Where this page differs from the repository, the repository wins.
+
+| Item | Status at v0.21.0 |
+|---|---|
+| Server | SMB 3.1.1, encryption and signing, replay window, connection limits |
+| Client engine | **in-house, the default** (library and `smbc`) |
+| go-smb2 engine | **deprecated**: opt-out for v0.21.x, removed in v0.22.0 |
+| Encryption | required by default on both engines; `--allow-unencrypted` warns |
 
 ## What v0.13.0 to v0.15.0 changed {#v015}
 
@@ -64,11 +71,52 @@ an unknown handle is `STATUS_FILE_CLOSED` instead of success. Release notes:
 The client command `smbc` now refuses a session the server does not encrypt:
 `client.Options.AllowUnencrypted` is false by default, which sets the
 negotiator's `RequireEncryption`, and `Session.Encrypted()` reports the outcome.
-`smbc --allow-unencrypted` opts out and prints a warning. The client uses the
+`smbc --allow-unencrypted` opts out and prints a warning. (Until v0.20.2 the client used the
 fork [`go-filesystems/go-smb2`](https://github.com/go-filesystems/go-smb2) v0.1.0;
 the change is proposed upstream as
-[CloudSoda/go-smb2#80](https://github.com/CloudSoda/go-smb2/pull/80). Tested
+[CloudSoda/go-smb2#80](https://github.com/CloudSoda/go-smb2/pull/80).) Tested
 against Samba with encryption `required` and `desired`.
+
+## v0.21.0: the in-house client engine is the default {#v0210}
+
+`client.Dial` and `smbc` now run on the engine of this module (SMB 3.1.1,
+NTLMv2, signing and encryption required, pipelined reads and writes) instead of
+go-smb2. Nothing changes on the wire contract: encryption is still required and
+`--allow-unencrypted` still prints its warning.
+
+**The opt-out**, kept for one release and removed in the next minor release
+(v0.22.0), prints a deprecation notice:
+
+- command line: `smbc --engine=go-smb2 ...` (the default is `--engine=own`);
+- library: `client.Options{Engine: client.EngineGoSMB2}`; the notice goes to
+  `Options.Notify`, or to stderr when it is nil.
+
+The in-house engine takes NTLMv2 only: a custom `client.Authenticator` needs the
+go-smb2 engine until Kerberos is added to it.
+
+### The measurement behind the change {#engine-measured}
+
+In-house engine (v0.20.2) against go-smb2 v0.1.1, SMB 3.1.1, AES-128-GCM,
+AES-128-GMAC signing, encryption required. Median of 7 rounds (min-max):
+
+| Case | go-smb2 | go-smb2 (A/A) | in-house | in-house vs go-smb2 |
+|---|---|---|---|---|
+| read 256 MiB | 189 ms (177-212) | 180 ms (172-192) | 152 ms (143-164) | 1.25x faster |
+| write 256 MiB | 209 ms (194-231) | 199 ms (194-224) | 106 ms (98-128) | 2.0x faster |
+| `du`, 100,000 files | 1.61 s (1.59-1.71) | 1.61 s (1.52-1.63) | 1.22 s (1.17-1.23) | 1.3x faster |
+| create 5,000 small files | 7.38 s (7.28-7.46) | 7.47 s (7.22-7.59) | 6.85 s (6.76-6.88) | 7% faster |
+| read 5,000 small files | 1.38 s (1.33-1.41) | 1.39 s (1.35-1.44) | 1.04 s (0.99-1.08) | 1.33x faster |
+
+Method: host *fractal*, bare metal (Ryzen 9 7950X, Zen 4, Linux 6.8), Go 1.27.4.
+Server: **Samba 4.19.5** run as an unprivileged user on loopback, pinned to cores
+2-3. Client: pinned to **core 13** with **GOMAXPROCS=1**. Per round the sessions
+run in the order A, B, A' and then reversed, where A' is a second go-smb2
+session: **the gap between A and A' is the noise floor** (the A/A control).
+Measured 2026-11-29, 1-min load 1.9-2.4 at the start of a round. The cases are
+reads and writes of a 256 MiB file, `du` over 100,000 files in 1,000
+directories, and creating then reading 5,000 files of 4 KiB. The in-house engine
+also makes fewer allocations on all five cases. Before v0.20.2 it was slower on
+large writes and small reads; the README of the repository keeps both tables.
 
 ## Measured, and where {#measured}
 
