@@ -370,6 +370,18 @@ test log. One run on one machine.
 [fileshare](https://github.com/go-fileshare/fileshare) exposes the level as the
 per-share option `hfsplus_durability`.
 
+## Sync {#sync}
+
+Since v0.21.0, `Volume.Sync` reports what it can promise. A backing with a
+`Sync` of its own (an `*os.File`) is flushed and its error returned. A writable
+`io.WriterAt` with none (the argument of `OpenWritable`) makes `Sync` return
+`ErrSyncUnsupported`, which wraps `errors.ErrUnsupported` as fsync(2) answers
+EINVAL, instead of the `nil` that claimed a durability that did not happen. A
+caller that only needs the bytes written can treat
+`errors.Is(err, ErrSyncUnsupported)` as success. `Close`, `SetDurability` and
+`Batch` still settle without that error, and a volume with no store or opened
+read-only keeps returning `nil`.
+
 ## Untrusted input {#untrusted-input}
 
 Every size in an image is a claim. A fork's logical size is bounded by the image
