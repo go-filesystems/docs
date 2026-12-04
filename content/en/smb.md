@@ -133,7 +133,7 @@ Kerberos: the authenticator lives in the sub-package
 ```go
 a, err := krb.FromCCache("", "")                          // KRB5CCNAME, KRB5_CONFIG
 // or: krb.FromKeytab("alice.keytab", "alice", "EXAMPLE.ORG", "/etc/krb5.conf")
-// or: krb.New(gokrb5Client)                              // a client you built
+// or: krb.New(cl, tgt)                                   // a *krb5.Client and its TGT (v0.23.0)
 ses, err := client.Dial(ctx, client.Target{Host: "fs.example.org", Share: "data"},
     client.Options{Auth: a})
 ```
@@ -148,7 +148,27 @@ Tested against the in-repo server, against a go-authn/kdc, and against Samba
 4.22 (Debian 13) with an MIT KDC in containers: ticket cache, keytab, signed and
 `server smb encrypt = required` sessions, and the refusal of a ticket made under
 a key the server does not hold. Run them with `SMB_INTEROP=1 go test ./...` in
-the `interop` directory (Docker needed).
+the `interop` directory (Docker needed; `SMB_INTEROP_ENGINE=podman` for podman,
+rootless works).
+
+### v0.23.0: Kerberos on go-authn/krb5 {#v0230}
+
+`client/krb` no longer uses gokrb5: it runs on
+[go-authn/krb5](https://github.com/go-authn/krb5) (v0.6.2). What changes for a
+caller:
+
+- `krb.New(cl, tgt)` takes a `*krb5.Client` and its TGT, instead of a gokrb5
+  client.
+- `ParseCCache` is gone; `krb.FromCCache` reads the ticket cache.
+- There is no DNS SRV lookup: every realm in `krb5.conf` needs a `kdc =` line.
+- `udp_preference_limit` is honoured (1 or less means TCP only), as gokrb5 did.
+
+Interop, measured with rootless podman 4.9.3, Samba 4.22.11 and MIT KDC
+1.21.3: ticket cache, keytab, SMB encryption required, and a wrong server key
+refused with `STATUS_LOGON_FAILURE`, for `aes128-cts-hmac-sha1-96` and
+`aes256-cts-hmac-sha1-96`, all passing. A Samba AD DC as the KDC is an opt-in
+case (`SMB_INTEROP_ADDC=1`) that needs a rootful engine, because Samba cannot
+provision a DC under rootless podman; it has not been run to completion.
 
 ### The measurement behind the change (historical) {#engine-measured}
 
