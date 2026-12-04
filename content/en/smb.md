@@ -161,7 +161,9 @@ caller:
   client.
 - `ParseCCache` is gone; `krb.FromCCache` reads the ticket cache.
 - There is no DNS SRV lookup: every realm in `krb5.conf` needs a `kdc =` line.
-- `udp_preference_limit` is honoured (1 or less means TCP only), as gokrb5 did.
+- `udp_preference_limit` is honoured (1 or less makes this client use TCP only; MIT krb5 tries TCP first), as gokrb5 did.
+- A keytab authenticator logs in again when its TGT is about to end; a TGT you
+  pass to `krb.New` is yours to renew.
 
 Interop, measured with rootless podman 4.9.3, Samba 4.22.11 and MIT KDC
 1.21.3: ticket cache, keytab, SMB encryption required, and a wrong server key
