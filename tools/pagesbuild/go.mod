@@ -1,6 +1,6 @@
 module github.com/go-filesystems/docs/tools/pagesbuild
 
-go 1.27.4
+go 1.27.3
 
 tool github.com/go-fleettools/fleettools/cmd/pagesbuild
 
