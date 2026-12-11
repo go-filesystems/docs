@@ -137,9 +137,14 @@ jobs:
           name: site
           path: site
 
+      # The Go version comes from the tools module it runs, never a literal:
+      # a Renovate bump of fleettools raised that module to go 1.27.4 while
+      # this line still said 1.27.3, and with GOTOOLCHAIN=local every deploy
+      # failed on "go.mod requires go >= 1.27.4" (runs 167 and 169).
+      # pagesbuild and pagespublish share one floor; both are bumped together.
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.27.3'
+          go-version-file: src/tools/pagespublish/go.mod
 
       # ⛔ THE VERSION GOES AT THE BRANCH ROOT. This step used to write
       # docs/<version>/ — but a project repository named "docs" is ALREADY
