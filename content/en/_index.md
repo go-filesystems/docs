@@ -14,6 +14,9 @@ filesystem images — one module per filesystem, all implementing the shared
 The [SMB server]({{< relref "smb.md" >}}) (v0.22.0) exports any of them to the
 file manager of Windows, macOS or Linux, with SMB 3.1.1, encryption and signing.
 
+The [NFS server]({{< relref "nfs.md" >}}) (v0.19.3) does the same over NFSv3; its
+page lists the memory limits and security advisories.
+
 **Try it in your browser:** the [playground]({{< relref "playground.md" >}}) opens a
 disk image locally, in WebAssembly — nothing is uploaded.
 
