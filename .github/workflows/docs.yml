@@ -142,7 +142,7 @@ jobs:
       # this line still said 1.27.3, and with GOTOOLCHAIN=local every deploy
       # failed on "go.mod requires go >= 1.27.4" (runs 167 and 169).
       # pagesbuild and pagespublish share one floor; both are bumped together.
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: src/tools/pagespublish/go.mod
 
